@@ -1,0 +1,33 @@
+stages:
+  - test       # CI
+  - deploy     # CD
+
+  # ===== CI: Unit Test =====
+unit_test:
+  stage: test
+  image: php:8.2
+  before_script:
+    - apt-get update && apt-get install -y unzip git libzip-dev
+    - docker-php-ext-install zip pdo pdo_mysql
+    - curl -sS https://getcomposer.org/installer | php -- --install-dir=/usr/local/bin --filename=composer
+    - composer install
+  script:
+    - vendor/bin/phpunit --configuration phpunit.xml
+  only:
+    - main
+    - dev
+
+# ===== CD: Deploy ke Production =====
+deploy_production:
+  stage: deploy
+  image: alpine:latest
+  script:
+    - mkdir -p ~/.ssh
+    - echo "$SSH_PRIVATE_KEY" | tr -d '\r' > ~/.ssh/id_rsa
+    - chmod 600 ~/.ssh/id_rsa
+    - ssh user@production-server "cd /var/www/laravel-app && git pull origin main && composer install && php artisan migrate --force"
+  environment:
+    name: production
+    url: https://production.example.com
+  only:
+    - main
